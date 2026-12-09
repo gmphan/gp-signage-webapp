@@ -1,0 +1,20 @@
+# Per-Pi kiosk settings — copy to /home/pi/kiosk.conf on each Raspberry Pi.
+#   cp kiosk.conf.example /home/pi/kiosk.conf
+#   # then edit SLUG (and ROTATE) for that specific Pi, and:
+#   systemctl --user restart kiosk.service
+#
+# This file is sourced by kiosk.sh. Anything not set here falls back to the
+# defaults in kiosk.sh, so a missing file is safe (the Pi just uses defaults).
+
+# ---- signage-one ----
+SLUG="signage-slug-one"
+ROTATE="normal"
+
+# ---- signage-two ----
+# SLUG="tv2"
+# ROTATE="normal"
+
+# Portrait example: ROTATE="90"  (or 270 if it comes out upside down)
+
+# Player host — shared by all Pis; leave unset to use the kiosk.sh default.
+# URL_HOST="signage.ocbuu.com"

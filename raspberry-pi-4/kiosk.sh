@@ -3,10 +3,17 @@
 set -u
 
 # ---- Settings (this Pi) ----
-SLUG="signage-slug-one"
-ROTATE="normal"          # landscape: normal, portrait: 90 (or 270 if it comes out upside down)
-# ROTATE="90"            # portrait: 90 (or 270 if it comes out upside down)
-URL_HOST="signage.giangmichaelphan.com"
+# Per-Pi values live in /home/pi/kiosk.conf (not tracked in the repo) so this
+# script is identical on every Pi. Fall back to defaults if it's missing.
+CONF="/home/pi/kiosk.conf"
+if [ -f "$CONF" ]; then
+  # shellcheck disable=SC1090
+  . "$CONF"
+fi
+
+SLUG="${SLUG:-tv1}"          # display slug from the admin UI
+ROTATE="${ROTATE:-normal}"                # landscape: normal, portrait: 90 (or 270 if it comes out upside down)
+URL_HOST="${URL_HOST:-signage.ocbuu.com}" # player host (shared by all Pis)
 # -----------------------------
 
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"

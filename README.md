@@ -15,7 +15,7 @@ each TV just runs a browser (a Raspberry Pi in kiosk mode) that cycles through i
 1. An **admin** opens `/admin/`, manages **displays** (create / rename / delete) and the
    **slide library** (upload images & videos, set each slide's duration).
 2. The admin builds a **per-display playlist** (add / remove / reorder slides).
-3. Each **TV** loads `https://signage.giangmichaelphan.com/player/?display=<slug>`.
+3. Each **TV** loads `https://signage.ocbuu.com/player/?display=<slug>`.
 4. The player **rotates through that display's playlist**, crossfading between images (each shown
    for its own duration) and playing videos to their end, looping forever.
 5. Any admin change is **pushed live over SignalR** — the TV updates without a reload.
@@ -429,7 +429,7 @@ docker buildx build --platform linux/amd64 -t ghcr.io/gmphan/gp-signage-webapp:l
 - Services: **`webapp` only** (HTTP-only, `8080:80`, own network, uploads on the `signage_uploads` volume).
 - **No `cloudflared` service here** — the Cloudflare Tunnel now runs as a **standalone project**
   shared by multiple apps. This stack only exposes the app on host `:8080`; the tunnel routes
-  `signage.giangmichaelphan.com → http://<optiplex-lan-ip>:8080`.
+  `signage.ocbuu.com → http://<optiplex-lan-ip>:8080`.
 - **No postgres service** — reuses shared `local_postgres` via its **published host port**.
 - **No ports to the internet**, no cert mount.
 
@@ -496,7 +496,7 @@ curl -s http://192.168.68.130:8080/                                          # "
 curl -s -o /dev/null -w "%{http_code}\n" http://192.168.68.130:8080/api/displays          # 200 (public)
 curl -s -o /dev/null -w "%{http_code} -> %{redirect_url}\n" http://192.168.68.130:8080/admin/  # 302 -> /login.html
 ```
-Then sign in at `https://signage.giangmichaelphan.com/login.html`.
+Then sign in at `https://signage.ocbuu.com/login.html`.
 
 ### Updating an existing deploy (no schema change)
 ```shell
@@ -513,13 +513,13 @@ the CDN is serving a stale copy.** Confirm and fix:
 
 ```shell
 # from the OptiPlex — HIT + a large age means Cloudflare is serving a cached (old) file
-curl -sI "https://signage.giangmichaelphan.com/player/player.js" | grep -iE "cf-cache-status|age"
+curl -sI "https://signage.ocbuu.com/player/player.js" | grep -iE "cf-cache-status|age"
 # compare against the container directly (source of truth):
 curl -s "http://192.168.68.130:8080/player/player.js" | grep -c 'function preloadUpcoming'   # -> 1
 ```
 
 **Immediate fix:** Cloudflare → **Caching → Configuration → Purge Cache → Purge by URL**:
-`https://signage.giangmichaelphan.com/player/player.js` (or **Purge Everything**).
+`https://signage.ocbuu.com/player/player.js` (or **Purge Everything**).
 
 **Durable fix (two layers, both applied here):**
 1. **App sends `Cache-Control: no-cache, no-store, must-revalidate`** for `/player/*`, `/admin/*`,
@@ -583,13 +583,13 @@ docker exec gp_signage_webapp_prd sh -c 'ls -lh /app/uploads/' # large old files
                         ▲
                         │  (any network — salon, cellular, anywhere)
                         │
-   Raspberry Pi kiosk browsers ──► https://signage.giangmichaelphan.com/?display=<slug>
+   Raspberry Pi kiosk browsers ──► https://signage.ocbuu.com/?display=<slug>
 ```
 
 ### URLs / hostnames
 | URL | Serves | Notes |
 |---|---|---|
-| `https://signage.giangmichaelphan.com` | **This app** | Via Cloudflare Tunnel, real cert, works from **anywhere**. **The Pis use this.** |
+| `https://signage.ocbuu.com` | **This app** | Via Cloudflare Tunnel, real cert, works from **anywhere**. **The Pis use this.** |
 | `https://giangmichaelphan.com` | **Portfolio app** | Separate stack; served on host 443 — **not** this tunnel. |
 | `http://192.168.68.130:8080` (LAN) | Signage directly | LAN-only bypass for testing. |
 
@@ -598,10 +598,10 @@ docker exec gp_signage_webapp_prd sh -c 'ls -lh /app/uploads/' # large old files
   Domain still **registered at Namecheap**; DNS now at Cloudflare.
 - **Tunnel `gp-signage`** = an **outbound** connection from the OptiPlex (`cloudflared`) to Cloudflare.
   → **No router ports opened for signage**, and it survives **dynamic public IP / CGNAT**.
-- **Route:** `signage.giangmichaelphan.com → http://192.168.68.130:8080` (service **HTTP**).
+- **Route:** `signage.ocbuu.com → http://192.168.68.130:8080` (service **HTTP**).
 - **TLS terminates at Cloudflare** → app is **HTTP-only** (`ASPNETCORE_URLS=http://*:80`).
 - **Tunnel runs as a standalone project** (shared by multiple apps), not in this app's compose.
-  This app's stack only exposes host `:8080`; the tunnel routes `signage.giangmichaelphan.com` to it.
+  This app's stack only exposes host `:8080`; the tunnel routes `signage.ocbuu.com` to it.
 - **Token safety:** the tunnel token lives in the **standalone tunnel project's** env — never commit it.
   If exposed → Cloudflare → Networks → Tunnels → gp-signage → Refresh token.
 
@@ -626,7 +626,7 @@ Host ubuntu-server
 ### Which IP to use — quick rule
 - **LAN `192.168.68.130`** → only inside the home network (testing, SSH at home).
 - **Public `104.8.78.220`** → works anywhere, but only for router-forwarded ports (`2222` SSH). Breaks if IP changes.
-- **Domain `signage.giangmichaelphan.com`** → works anywhere over **HTTPS only**, via the tunnel —
+- **Domain `signage.ocbuu.com`** → works anywhere over **HTTPS only**, via the tunnel —
   no port-forward, independent of home IP. **Intended path for the Pis.**
 
 ### Networking TODO / known issues
@@ -636,7 +636,7 @@ Host ubuntu-server
 - [ ] **DHCP reservation** for the OptiPlex — pin `192.168.68.130`.
 - [ ] **Remote SSH without open ports** — `cloudflared access ssh` or **Tailscale** (optional).
 - [ ] **Access login on signage** — app is public with no auth yet. Add Cloudflare Access
-      (Zero Trust → Access → Applications → `signage.giangmichaelphan.com`) or app-level auth.
+      (Zero Trust → Access → Applications → `signage.ocbuu.com`) or app-level auth.
 
 ---
 
@@ -648,18 +648,22 @@ server over SignalR (see [Playback model](#playback-model-current-design)).
 
 ```
 ┌─────────────────────────────┐        HTTPS (Cloudflare)        ┌──────────────────────────┐
-│ Raspberry Pi                │ ───────────────────────────────► │ signage.giangmichaelphan.com │
-│  - Raspberry Pi OS (Wayland)│                                  │  (webapp on OptiPlex)     │
+│ Raspberry Pi                │ ───────────────────────────────► │ signage.ocbuu.com        │
+│  - Raspberry Pi OS (Wayland)│                                  │  (webapp on OptiPlex)    │
 │  - Chromium, kiosk mode     │ ◄─── SignalR "ShowPlaylist" ──── │                          │
 │  - systemd --user kiosk     │                                  └──────────────────────────┘
 │  - loads /player/?display=… │
 └─────────────────────────────┘
 ```
 
+> **`kiosk.sh` is identical on every Pi.** Per-Pi values (`SLUG`, `ROTATE`) live in an untracked
+> `/home/pi/kiosk.conf` that the script sources. The only thing that differs between Pis is that one
+> file. Repo files: `raspberry-pi-4/kiosk.sh` (launcher) and `raspberry-pi-4/kiosk.conf.example` (template).
+
 ### Prerequisites
 - Raspberry Pi with **Raspberry Pi OS** (Bookworm/Trixie, **Wayland/labwc** desktop).
 - Connected to the internet (any network — the Pi reaches the app via the Cloudflare HTTPS URL).
-- The display's **slug** is set (e.g. `signage-slug-one`) and it has a playlist in the admin UI.
+- The display's **slug** is set in the admin UI (e.g. `tv1`, `tv2`) and it has a playlist.
 
 ### Packages
 ```shell
@@ -667,9 +671,89 @@ sudo apt update && sudo apt install -y chromium wlr-randr wlopm
 # (`chromium` may be `chromium-browser` on older images; wlopm may be optional)
 ```
 
+### Provisioning a NEW Pi — exact sequence
+
+Run these on the Pi (copy `kiosk.sh` from your Mac first). Every step is required — skipping one
+causes the silent "service never starts" failure described in the gotchas below.
+
+```shell
+# 0. from your Mac (repo root):
+#    scp raspberry-pi-4/kiosk.sh pi@<pi-host>:/home/pi/kiosk.sh
+
+# 1. script sanity + exec bit (missing exec bit or CRLF => 203/EXEC)
+sed -i 's/\r$//' /home/pi/kiosk.sh
+chmod +x /home/pi/kiosk.sh
+bash -n /home/pi/kiosk.sh && echo SYNTAX_OK
+head -1 /home/pi/kiosk.sh              # must be: #!/bin/bash
+grep -n 'CONF=' /home/pi/kiosk.sh       # must show the kiosk.conf block (else you copied the old file)
+
+# 2. per-Pi config — THE ONLY PER-PI EDIT
+cat > /home/pi/kiosk.conf <<'EOF'
+SLUG="tv2"
+ROTATE="normal"
+EOF
+
+# 3. confirm the script resolves the right URL before creating the service
+CONF=/home/pi/kiosk.conf; . "$CONF"
+echo "https://${URL_HOST:-signage.ocbuu.com}/player/?display=${SLUG}"
+#    -> https://signage.ocbuu.com/player/?display=tv2
+
+# 4. the systemd USER unit — ExecStart is an ABSOLUTE path and
+#    WantedBy=default.target (NOT graphical-session.target — see gotchas)
+mkdir -p ~/.config/systemd/user
+cat > ~/.config/systemd/user/kiosk.service <<'EOF'
+[Unit]
+Description=GP Signage Kiosk
+After=graphical-session.target
+Wants=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/home/pi/kiosk.sh
+Restart=always
+RestartSec=3
+Environment=XDG_RUNTIME_DIR=/run/user/%U
+
+[Install]
+WantedBy=default.target
+EOF
+grep -n 'ExecStart' ~/.config/systemd/user/kiosk.service   # MUST be /home/pi/kiosk.sh (absolute)
+
+# 5. enable linger (user service runs without an interactive login) + start
+sudo loginctl enable-linger pi
+systemctl --user daemon-reload
+systemctl --user enable kiosk.service
+systemctl --user start kiosk.service
+
+# 6. verify it's actually running (active (running), NOT "inactive (dead)")
+systemctl --user status kiosk.service --no-pager
+pgrep -a chromium | grep -o 'display=[a-z0-9]*'   # -> display=tv2
+
+# 7. reboot test — must come back up on its own
+sudo reboot
+# after ~60s, SSH back in:
+systemctl --user is-active kiosk.service          # -> active
+pgrep -a chromium | grep -o 'display=[a-z0-9]*'   # -> display=tv2
+```
+
+### ⚠️ The three gotchas that bite every new Pi
+
+1. **`WantedBy=graphical-session.target` never starts.** On a headless boot with `enable-linger`,
+   `graphical-session.target` does **not** become active (it only activates for a real desktop
+   session), so a unit `WantedBy=` that target is `enabled` but stays **inactive (dead)** forever —
+   with an **empty journal**. Use **`WantedBy=default.target`** (always active); the script's own
+   `wayland-0` wait-loop handles ordering. Confirm the cause with:
+   ```shell
+   systemctl --user is-active graphical-session.target   # expect "inactive" on a headless Pi
+   ```
+2. **`ExecStart=kiosk.sh` (relative) → `203/EXEC`.** systemd needs an **absolute** path:
+   `ExecStart=/home/pi/kiosk.sh`.
+3. **Missing exec bit / CRLF → `203/EXEC`.** `chmod +x` and `sed -i 's/\r$//'`.
+
 ### The kiosk launcher — `/home/pi/kiosk.sh`
-Launches Chromium full-screen (kiosk), rotates the screen to the wanted orientation, keeps the
-display awake, and relaunches Chromium forever if it exits. **Must be executable.**
+Launches Chromium full-screen (kiosk), applies rotation, keeps the display awake, and relaunches
+Chromium forever if it exits. Sources `/home/pi/kiosk.conf` for per-Pi settings. **Must be executable.**
+(The canonical copy lives at `raspberry-pi-4/kiosk.sh` in the repo.)
 
 ```bash
 #!/bin/bash
@@ -677,9 +761,15 @@ display awake, and relaunches Chromium forever if it exits. **Must be executable
 set -u
 
 # ---- Settings (this Pi) ----
-SLUG="signage-slug-one"                 # display slug from the admin UI
-ROTATE="90"                             # portrait: 90 or 270; landscape: normal
-URL_HOST="signage.giangmichaelphan.com"
+# Per-Pi values live in /home/pi/kiosk.conf (not tracked) so this script is
+# identical on every Pi. Falls back to defaults if the file is missing.
+CONF="/home/pi/kiosk.conf"
+if [ -f "$CONF" ]; then
+  . "$CONF"
+fi
+SLUG="${SLUG:-tv1}"                       # display slug from the admin UI
+ROTATE="${ROTATE:-normal}"                # landscape: normal, portrait: 90 (or 270 if upside down)
+URL_HOST="${URL_HOST:-signage.ocbuu.com}" # player host (shared by all Pis)
 # -----------------------------
 
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"
@@ -707,7 +797,6 @@ fi
 wlopm --on '*' 2>/dev/null || true
 
 # Cache-buster: unique per launch so the page is always fetched fresh.
-# (App assets like player.js are additionally sent with Cache-Control: no-cache by the server.)
 URL="https://${URL_HOST}/player/?display=${SLUG}&v=$(date +%s)"
 
 # Relaunch Chromium forever if it ever exits
@@ -727,14 +816,22 @@ while true; do
 done
 ```
 
-> **Make it executable** — a missing execute bit is the #1 reason the service fails with
-> `status=203/EXEC`:
-> ```shell
-> chmod +x /home/pi/kiosk.sh
-> ```
+### Per-Pi config — `/home/pi/kiosk.conf`
+Copy `raspberry-pi-4/kiosk.conf.example` and set this Pi's slug/orientation:
+
+```bash
+# /home/pi/kiosk.conf
+SLUG="tv2"
+ROTATE="normal"     # portrait: "90" (or "270" if upside down)
+# URL_HOST defaults to signage.ocbuu.com
+```
+
+> **Slug is the stable URL key.** Set the display's slug in the admin UI **before** provisioning the
+> Pi. Renaming the display's *name* is safe; changing its **slug** requires updating `SLUG` here.
 
 ### The systemd user service — `~/.config/systemd/user/kiosk.service`
-Runs the launcher as a **user** service (so it has access to the Wayland session).
+Runs the launcher as a **user** service (so it has access to the Wayland session). `ExecStart` is
+absolute and the unit is `WantedBy=default.target` (see gotcha #1).
 
 ```ini
 [Unit]
@@ -750,32 +847,11 @@ RestartSec=3
 Environment=XDG_RUNTIME_DIR=/run/user/%U
 
 [Install]
-WantedBy=graphical-session.target
+WantedBy=default.target
 ```
-
-### Enable & start
-User services only start when the user is "lingered" (logged in even at the login screen) and
-after the graphical session is up:
-
-```shell
-# allow the user service to run without an interactive login
-sudo loginctl enable-linger pi
-
-# enable + start the kiosk
-systemctl --user daemon-reload
-systemctl --user enable kiosk.service
-systemctl --user start kiosk.service
-
-# check it
-systemctl --user status kiosk.service --no-pager
-journalctl --user -u kiosk.service -b --no-pager | tail -30
-```
-
-It also auto-starts on every boot (after the desktop) thanks to `enable-linger` + `enable`.
 
 ### Orientation / rotation
-- Set `ROTATE` in `kiosk.sh`: `90` for portrait (one direction) or `270` (the other, if it's upside
-  down); leave unset/normal for landscape.
+- Set `ROTATE` in `/home/pi/kiosk.conf`: `90`/`270` for portrait, `normal` for landscape.
 - The script applies it at startup with `wlr-randr --output <HDMI> --transform "$ROTATE"`.
 - Find the output name with `wlr-randr` (e.g. `HDMI-A-1`, `HDMI-A-2`). The script auto-detects it.
 
@@ -783,13 +859,22 @@ It also auto-starts on every boot (after the desktop) thanks to `enable-linger` 
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `status=203/EXEC` | `kiosk.sh` not executable (or bad shebang) | `chmod +x /home/pi/kiosk.sh`; ensure the first line is `#!/bin/bash` with Unix line endings (`sed -i 's/\r$//' ~/kiosk.sh`) |
-| `status=203/EXEC` after restart loop | crash before the `while true` loop | `bash -x /home/pi/kiosk.sh` to see the failing command |
-| Service **not** running at boot | linger not enabled / wrong target | `sudo loginctl enable-linger pi`; check `After=graphical-session.target` |
-| Screen blank / never done rotating | Wayland/compositor not ready | the script waits for `wayland-0`; check `wlr-randr` lists your HDMI output |
-| **Stuck on one slide** (rotation doesn't advance) | Chromium served a **stale cached `player.js`** | clear Chromium's HTTP cache: `rm -rf ~/.cache/chromium ~/.config/chromium/Default/Cache ~/.config/chromium/Default/"Code Cache"` then `systemctl --user restart kiosk.service` |
-| Changes to slides don't appear | stale page or CDN cache | restart kiosk (URL has `&v=$(date +%s)`); server sends `Cache-Control: no-cache` for `/player/*`; purge Cloudflare if needed (see below) |
-| Wrong/blank content | unknown slug or empty playlist | verify the slug matches the admin UI and the display has slides; the player shows an idle/error screen otherwise |
+| `203/EXEC` | relative `ExecStart`, missing exec bit, bad shebang, or CRLF | `ExecStart=/home/pi/kiosk.sh` (absolute); `chmod +x /home/pi/kiosk.sh`; `sed -i 's/\r$//' ~/kiosk.sh` |
+| `203/EXEC` after restart loop | crash before the `while true` loop | `bash -x /home/pi/kiosk.sh` to see the failing command |
+| **Enabled + linger on but `inactive (dead)` at boot, empty journal** | unit `WantedBy=graphical-session.target`, which never activates on a headless boot | change to `WantedBy=default.target`, then `systemctl --user reenable kiosk.service` |
+| Service not running at boot | linger off | `sudo loginctl enable-linger pi`; verify `loginctl show-user pi \| grep Linger` → `Linger=yes` |
+| Screen blank / never rotated | Wayland/compositor not ready | the script waits for `wayland-0`; check `wlr-randr` lists your HDMI output |
+| **Stuck on one slide** (rotation doesn't advance) | Chromium served a **stale cached `player.js`** | `rm -rf ~/.cache/chromium ~/.config/chromium/Default/Cache ~/.config/chromium/Default/"Code Cache"` then `systemctl --user restart kiosk.service` |
+| Changes to slides don't appear | stale page or CDN cache | restart kiosk (URL has `&v=$(date +%s)`); server sends `Cache-Control: no-cache` for `/player/*`; purge Cloudflare if needed |
+| Wrong/blank content | unknown slug or empty playlist | verify the slug in `kiosk.conf` matches the admin UI and the display has slides |
+
+> **Enable persistent journal** on each Pi so boot failures are diagnosable (otherwise
+> `journalctl --user -b` shows "No journal files were found"):
+> ```shell
+> sudo mkdir -p /var/log/journal
+> sudo systemd-tmpfiles --create --prefix /var/log/journal
+> sudo systemctl restart systemd-journald
+> ```
 
 ### Live debugging on the Pi (no visible DevTools)
 Run a one-off foreground Chromium with console logging to the terminal, then Ctrl-C:
@@ -798,7 +883,7 @@ Run a one-off foreground Chromium with console logging to the terminal, then Ctr
 systemctl --user stop kiosk.service
 export XDG_RUNTIME_DIR="/run/user/$(id -u)" WAYLAND_DISPLAY="wayland-0"
 chromium --ozone-platform=wayland --kiosk --enable-logging=stderr --v=0 \
-  "https://signage.giangmichaelphan.com/player/?display=signage-slug-one&debug=1" \
+  "https://signage.ocbuu.com/player/?display=tv2&debug=1" \
   2>&1 | grep -E "\[trace\]|ShowPlaylist|Error"
 # Ctrl-C after watching a rotation or two, then bring the kiosk back:
 systemctl --user start kiosk.service
@@ -815,25 +900,21 @@ broken build:
    rm -rf ~/.cache/chromium ~/.config/chromium/Default/Cache ~/.config/chromium/Default/"Code Cache"
    systemctl --user restart kiosk.service
    ```
-2. **At Cloudflare** — the edge may serve an old copy for up to 4 h. Purge the URL:
-   Caching → Purge by URL → `https://signage.giangmichaelphan.com/player/player.js`.
-3. **Confirm the served file is current** from the Pi:
+2. **At Cloudflare** — the edge may serve an old copy for up to 4 h. Purge the URL
+   (`https://signage.ocbuu.com/player/player.js`) or **Purge Everything**.
+3. **Confirm the served file is current** from the Pi (both should print the same line number):
    ```shell
-   curl -s "https://signage.giangmichaelphan.com/player/player.js" | grep -n "ShowPlaylist\] received"
-   curl -s "http://192.168.68.130:8080/player/player.js"        | grep -n "ShowPlaylist\] received"
-   # both should print the SAME line number (the current build's)
+   curl -s "https://signage.ocbuu.com/player/player.js" | grep -n "ShowPlaylist\] received"
+   curl -s "http://192.168.68.130:8080/player/player.js" | grep -n "ShowPlaylist\] received"
    ```
-   The server sends `Cache-Control: no-cache` for `/player|/admin|/lib` so this shouldn't recur —
-   but an *already-cached* copy persists until the Pi cache is cleared / Cloudflare is purged once.
 
 ### Updating a Pi
-- **Slides/content:** nothing to do on the Pi — changes push live over SignalR (or the Pi picks them
-  up on its next reconnect).
-- **After a server rebuild** (new `player.js` etc.): purge Cloudflare for the asset if needed and, if
-  the Pi shows stale behavior, clear `~/.cache/chromium` + `systemctl --user restart kiosk.service`.
-- **Changing the slug/orientation:** edit `kiosk.sh` (`SLUG`, `ROTATE`) → `systemctl --user restart kiosk.service`.
-- **Renaming the display's *name*** is safe; changing its **slug** requires updating `SLUG` in `kiosk.sh`
-  (a live `SlugChanged` rejoin fixes an open tab, but not a future boot).
+- **Slides/content:** nothing to do on the Pi — changes push live over SignalR.
+- **After a server rebuild** (new `player.js` etc.): purge Cloudflare if needed; if the Pi shows stale
+  behavior, clear `~/.cache/chromium` + `systemctl --user restart kiosk.service`.
+- **Changing slug/orientation:** edit `/home/pi/kiosk.conf` → `systemctl --user restart kiosk.service`.
+- **Renaming the display's *name*** is safe; changing its **slug** requires updating `SLUG` in
+  `kiosk.conf` (a live `SlugChanged` rejoin fixes an open tab, but not a future boot).
 
 ---
 
@@ -898,7 +979,7 @@ psql -h localhost -U ocbuumaster -d gp_signage \
 - [x] **Per-slide Fit** — `Contain` (whole image, bars, default) or `Cover` (fill screen, crop), set per image in the admin (`slides.Fit` column)
 - [x] **Multi-file upload** — select several files at once in the admin; each becomes its own slide (`POST /api/slides` accepts multiple `file` fields)
 - [x] **Static asset cache busting** — `Cache-Control: no-cache` for `/player|/admin|/lib` so a rebuild is never shadowed by Cloudflare's 4h edge cache
-- [x] **Pi kiosk setup** — Chromium kiosk (Wayland), portrait rotation (`wlr-randr`), systemd **user** service + `enable-linger`, auto-restart (see [Raspberry Pi (kiosk display)](#raspberry-pi-kiosk-display))
+- [x] **Pi kiosk setup** — Chromium kiosk (Wayland), rotation (`wlr-randr`), systemd **user** service (`WantedBy=default.target`) + `enable-linger`, auto-restart, per-Pi `kiosk.conf` (see [Raspberry Pi (kiosk display)](#raspberry-pi-kiosk-display))
 - [ ] Auto-apply migrations on startup (config-guarded) for production deploys
 - [ ] Optional: Cloudflare Access / app auth; drag-and-drop playlist reorder; display reordering
 
@@ -925,6 +1006,11 @@ psql -h localhost -U ocbuumaster -d gp_signage \
 - **Pi kiosk services are systemd *user* services** — they need `sudo loginctl enable-linger pi` to start
   without an interactive login, and `~/.cache/chromium` is where Chromium's HTTP cache actually lives
   (clearing only `~/.config/chromium/...` often misses it). See [Raspberry Pi (kiosk display)](#raspberry-pi-kiosk-display).
+- **Kiosk unit MUST be `WantedBy=default.target`, not `graphical-session.target`.** On a headless boot
+  with linger, `graphical-session.target` never activates, so a unit bound to it stays `inactive (dead)`
+  (enabled, linger on, empty journal). `ExecStart` must also be the **absolute** `/home/pi/kiosk.sh`.
+- **Per-Pi settings live in `/home/pi/kiosk.conf`** (untracked), not in `kiosk.sh` — so the repo's
+  `kiosk.sh` is identical on every Pi. Only `SLUG`/`ROTATE` differ per unit.
 - **SSH is by IP, not the domain** — the domain resolves to Cloudflare, which only proxies 80/443.
 - **Cloudflare Tunnel token is a credential** — it lives in the **standalone tunnel project**, env-only, never commit.
 - `.gitignore` ignores `*.pfx`, `variables.*.env`, `bin/`, `obj/`.
