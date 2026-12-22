@@ -7,7 +7,7 @@
 # defaults in kiosk.sh, so a missing file is safe (the Pi just uses defaults).
 
 # ---- signage-one ----
-SLUG="signage-slug-one"
+SLUG="tv1"
 ROTATE="normal"
 
 # ---- signage-two ----
@@ -18,3 +18,4 @@ ROTATE="normal"
 
 # Player host — shared by all Pis; leave unset to use the kiosk.sh default.
 # URL_HOST="signage.ocbuu.com"
+
