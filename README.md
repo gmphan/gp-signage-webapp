@@ -796,6 +796,19 @@ fi
 # Keep the screen awake (best-effort)
 wlopm --on '*' 2>/dev/null || true
 
+# Re-apply rotation whenever the HDMI output is re-negotiated (TV off/on, cable
+# reseated, input switch). The one-shot transform above only runs at startup;
+# power-cycling the TV resets the output to `normal`. This re-asserts $ROTATE.
+(
+  while true; do
+    OUT="$(detect_output)"
+    if [ -n "$OUT" ]; then
+      wlr-randr --output "$OUT" --transform "$ROTATE" 2>/dev/null
+    fi
+    sleep 5
+  done
+) &
+
 # Cache-buster: unique per launch so the page is always fetched fresh.
 URL="https://${URL_HOST}/player/?display=${SLUG}&v=$(date +%s)"
 
@@ -852,8 +865,14 @@ WantedBy=default.target
 
 ### Orientation / rotation
 - Set `ROTATE` in `/home/pi/kiosk.conf`: `90`/`270` for portrait, `normal` for landscape.
+  (If the image is **upside down**, use the other of `90`/`270`.)
 - The script applies it at startup with `wlr-randr --output <HDMI> --transform "$ROTATE"`.
 - Find the output name with `wlr-randr` (e.g. `HDMI-A-1`, `HDMI-A-2`). The script auto-detects it.
+- **TV power-cycle resets rotation to landscape** — turning the TV off/on re-negotiates HDMI, the
+  compositor drops and re-adds the output, and the one-shot `--transform` is lost. The script has a
+  **background loop that re-applies `$ROTATE` every 5s** so the screen snaps back to the right
+  orientation within ~5s after the TV comes back. (Without it, the kiosk stays landscape until the
+  service is restarted.)
 
 ### Verifying / troubleshooting the Pi
 
@@ -864,6 +883,7 @@ WantedBy=default.target
 | **Enabled + linger on but `inactive (dead)` at boot, empty journal** | unit `WantedBy=graphical-session.target`, which never activates on a headless boot | change to `WantedBy=default.target`, then `systemctl --user reenable kiosk.service` |
 | Service not running at boot | linger off | `sudo loginctl enable-linger pi`; verify `loginctl show-user pi \| grep Linger` → `Linger=yes` |
 | Screen blank / never rotated | Wayland/compositor not ready | the script waits for `wayland-0`; check `wlr-randr` lists your HDMI output |
+| **Rotation reverts to landscape after TV off/on** | TV power-cycle re-negotiates HDMI; the one-shot `--transform` is lost | the script's background loop re-applies `$ROTATE` every 5s — confirm the loop is in `kiosk.sh`; restart via `systemctl --user restart kiosk.service`. Verify with `wlr-randr \| grep -i transform` |
 | **Stuck on one slide** (rotation doesn't advance) | Chromium served a **stale cached `player.js`** | `rm -rf ~/.cache/chromium ~/.config/chromium/Default/Cache ~/.config/chromium/Default/"Code Cache"` then `systemctl --user restart kiosk.service` |
 | Changes to slides don't appear | stale page or CDN cache | restart kiosk (URL has `&v=$(date +%s)`); server sends `Cache-Control: no-cache` for `/player/*`; purge Cloudflare if needed |
 | Wrong/blank content | unknown slug or empty playlist | verify the slug in `kiosk.conf` matches the admin UI and the display has slides |

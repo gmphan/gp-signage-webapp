@@ -41,6 +41,19 @@ fi
 # Keep the screen awake (best-effort)
 wlopm --on '*' 2>/dev/null || true
 
+# Re-apply rotation whenever the HDMI output is re-negotiated (TV off/on, cable
+# reseated, input switch). The one-shot transform above only runs at startup;
+# power-cycling the TV resets the output to `normal`. This re-asserts $ROTATE.
+(
+  while true; do
+    OUT="$(detect_output)"
+    if [ -n "$OUT" ]; then
+      wlr-randr --output "$OUT" --transform "$ROTATE" 2>/dev/null
+    fi
+    sleep 5
+  done
+) &
+
 # Cache-buster: unique per launch so Chromium always fetches the latest player.js
 URL="https://${URL_HOST}/player/?display=${SLUG}&v=$(date +%s)"
 
